@@ -1266,10 +1266,7 @@ nav.onderbalk{display:none}
           </div>
           <div class="veld"><label>Naam</label><input type="text" id="offNaam" placeholder="bv. Groepenkast vervangen">
             <div class="hint">Komt op de offerte onder het nummer, en wordt bij accepteren de naam van de klus (vaste prijs) of het project.</div></div>
-          <div class="rij2">
-            <div class="veld"><label>Datum</label><input type="date" id="offDatum"></div>
-            <div class="veld"><label>Geldig tot</label><input type="date" id="offGeldigTot"></div>
-          </div>
+          <div class="veld"><label>Datum</label><input type="date" id="offDatum"></div>
           <div class="veld"><label>Status</label>
             <div class="schakel">
               <button type="button" id="offStatusConcept" class="aan">Concept</button>
@@ -3331,7 +3328,7 @@ const AS_SCHEMA = [
   "project_verwacht_materiaal: project_id, product_id, naam, aantal",
   "uren: datum, tijd, soort (werk/reis/kantoor), aantal, tarief, project_id, klant_id, klus_id, omschrijving, gefactureerd",
   "km_registratie: datum, tijd, km_stand, omschrijving, klant_id, project_id, klus_id, zakelijk, km_prijs, gefactureerd",
-  "offertes: id, nummer, naam, klant_id, project_id, datum, geldig_tot, status (concept/vragen = extra vragen gesteld/verstuurd/geaccepteerd/afgewezen), bedrag_excl, btw_bedrag, bedrag_incl, prijstype (product/vast), geschat_uren, geschat_reisuren, geschat_km, prijs_producten, prijs_arbeid, prijs_reisuren, prijs_km, notities, clickup_taak_id (aanvraag in ClickUp)",
+  "offertes: id, nummer, naam, klant_id, project_id, datum, status (concept/vragen = extra vragen gesteld/verstuurd/geaccepteerd/afgewezen), bedrag_excl, btw_bedrag, bedrag_incl, prijstype (product/vast), geschat_uren, geschat_reisuren, geschat_km, prijs_producten, prijs_arbeid, prijs_reisuren, prijs_km, notities, clickup_taak_id (aanvraag in ClickUp)",
   "offerte_regels: offerte_id, omschrijving, eenheid, aantal, prijs, product_id",
   "vaste_lasten: naam, bedrag, interval_aantal, interval_eenheid, start_datum, actief, categorie",
   "financiele_correcties: type, omschrijving, bedrag_excl, btw, datum",
@@ -9708,8 +9705,8 @@ function genereerFactuurPdf(f, k, I, regels){
 
 /* Zelfde opzet als de factuur-PDF (logo, bedrijfsgegevens, regels, totalen),
    maar dan als OFFERTE: geen datum-kolom (regels zijn handmatig, niet uit
-   gedateerde uren/producten/km), geen betaal-QR, en een geldigheidstekst
-   i.p.v. betaalinstructies. */
+   gedateerde uren/producten/km), geen betaal-QR, en geen einddatum of
+   betaalinstructies (offertes verlopen niet). */
 /* Zelfde regel als voegKleinMateriaalSamen op de factuur: productregels (geen
    'Werk per stuk') met een regeltotaal onder KLEIN_MAT_GRENS staan op de
    offerte-PDF samen als één regel "Klein materiaal", achter het overige
@@ -9782,7 +9779,6 @@ function genereerOffertePdf(o, k, I, regels){
     k ? [k.postcode, k.plaats].filter(Boolean).join(" ") : ""
   ].filter(Boolean).forEach(regel => { doc.text(regel, L, ky); ky += 4.5; });
   doc.text("Datum: " + fmtDatum(o.datum), R, y, { align: "right" });
-  doc.text("Geldig tot: " + (o.geldig_tot ? fmtDatum(o.geldig_tot) : "-"), R, y + 4.5, { align: "right" });
 
   const vast = o.prijstype === "vast";
   y = Math.max(ky, y + 9) + 6;
@@ -9853,9 +9849,7 @@ function genereerOffertePdf(o, k, I, regels){
 
   y += 14;
   if (y > 265) { doc.addPage(); y = 20; }
-  const geldigTekst = (o.geldig_tot ? "Deze offerte is geldig tot " + fmtDatum(o.geldig_tot) + "." : "") +
-    " Neem voor vragen of akkoord gerust contact op.";
-  doc.text(doc.splitTextToSize(geldigTekst.trim(), 170), L, y);
+  doc.text("Neem voor vragen of akkoord gerust contact op.", L, y);
 
   const paginaHoogte = doc.internal.pageSize.getHeight();
   let bedanktY = paginaHoogte - 20;
@@ -10212,10 +10206,6 @@ function offerteFormLeeg(){
   $("offNaam").value = "";
   $("offKlant").value = "";
   $("offDatum").value = vandaagISO();
-  const geldigTot = new Date();
-  geldigTot.setDate(geldigTot.getDate() + 14);
-  $("offGeldigTot").value = geldigTot.getFullYear() + "-" +
-    String(geldigTot.getMonth() + 1).padStart(2, "0") + "-" + String(geldigTot.getDate()).padStart(2, "0");
   zetOfferteStatus("concept");
   zetOffertePrijstype("product");
   $("offGeschatUren").value = ""; $("offGeschatKm").value = ""; $("offVastePrijs").value = "";
@@ -10250,7 +10240,6 @@ async function openOfferte(id){
   $("offNaam").value = o.naam || "";
   $("offKlant").value = o.klant_id || "";
   $("offDatum").value = o.datum || "";
-  $("offGeldigTot").value = o.geldig_tot || "";
   zetOfferteStatus(o.status || "concept");
   zetOffertePrijstype(o.prijstype || "product");
   $("offGeschatUren").value = o.geschat_uren ?? "";
@@ -10295,7 +10284,7 @@ function offFormRij(){
     naam: $("offNaam").value.trim() || null,
     klant_id: $("offKlant").value || null,
     datum: $("offDatum").value || vandaagISO(),
-    geldig_tot: $("offGeldigTot").value || null,
+    geldig_tot: null,   // offertes hebben geen einddatum
     status: offerteStatus,
     prijstype: offertePrijstype,
     geschat_uren: vast ? (parseFloat($("offGeschatUren").value) || null) : null,
@@ -10547,8 +10536,7 @@ const OFA_TOOLS = [
       prijs_producten: { type: "number", description: "alleen als het niet de som van de regels moet zijn" },
       vaste_prijs: { type: "number", description: "de offerteprijs excl. btw bij prijstype vast" },
       notities: { type: "string", description: "vervangt de hele notitie" },
-      datum: { type: "string", description: "JJJJ-MM-DD" },
-      geldig_tot: { type: "string", description: "JJJJ-MM-DD" } } } },
+      datum: { type: "string", description: "JJJJ-MM-DD" } } } },
   { name: "product_toevoegen",
     description: "Zet een nieuw product in Voorraad (voorraad 0, verkoopprijs = inkoop + standaardmarge). Lennart bevestigt het eerst zelf; zegt hij nee, dan hoor je dat. Zoek eerst met producten_zoeken of het er al is. Geeft het nieuwe product_id terug.",
     input_schema: { type: "object", additionalProperties: false, required: ["naam", "eenheid", "inkoopprijs", "leverancier"], properties: {
@@ -10591,7 +10579,7 @@ function ofaStand(){
   return JSON.stringify({
     opgeslagen: !!bewerkOfferteId,
     nummer: $("offNummer").value, naam: $("offNaam").value, klant: klant ? klant.naam : null,
-    datum: $("offDatum").value, geldig_tot: $("offGeldigTot").value,
+    datum: $("offDatum").value,
     status: offerteStatus, prijstype: offertePrijstype,
     regels: offerteRegels.map((r, i) => ({ index: i, omschrijving: r.omschrijving, eenheid: r.eenheid || null,
       aantal: Number(r.aantal), prijs: Number(r.prijs), bedrag: r2(Number(r.aantal) * Number(r.prijs)), product_id: r.product_id || null })),
@@ -10674,10 +10662,9 @@ async function ofaVoerUit(naam, inv){
       if (!k) throw new Error("Geen klant gevonden met '" + inv.klant + "'");
       $("offKlant").value = k.id;
     }
-    for (const d of ["datum", "geldig_tot"]){
-      if (inv[d] == null) continue;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(inv[d])) throw new Error(d + " moet JJJJ-MM-DD zijn");
-      $(d === "datum" ? "offDatum" : "offGeldigTot").value = inv[d];
+    if (inv.datum != null){
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(inv.datum)) throw new Error("datum moet JJJJ-MM-DD zijn");
+      $("offDatum").value = inv.datum;
     }
     // [aantal-veld, prijs-veld, prijs-parameter, offHand-sleutel]
     for (const [veld, id, prijsVeld, prijsId, hand] of [
