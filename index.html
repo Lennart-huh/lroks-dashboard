@@ -9908,7 +9908,9 @@ function volgendOfferteNummer(){
 
 async function herlaadOffertes(){
   const { data } = await db.from("offertes").select("*").order("datum", { ascending:false });
-  offerteData = data || [];
+  // op nummer, hoogste (nieuwste) bovenaan; op datum stonden offertes van
+  // dezelfde dag door elkaar (26028, 26027, 26029)
+  offerteData = (data || []).sort((a, b) => natVergelijk(b.nummer, a.nummer));
   renderOffertes();
   cuRender();   // welke aanvragen hebben nu een offerte
 }
