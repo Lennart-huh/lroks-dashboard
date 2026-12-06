@@ -22,7 +22,7 @@ function corsHeaders(origin: string | null): Record<string, string> {
   const toegestaan = origin && TOEGESTANE_ORIGINS.includes(origin) ? origin : TOEGESTANE_ORIGINS[0];
   return {
     "access-control-allow-origin": toegestaan,
-    "access-control-allow-headers": "authorization, content-type",
+    "access-control-allow-headers": "authorization, content-type, x-lroks-bron",
     "access-control-allow-methods": "POST, OPTIONS",
     "vary": "origin",
   };
@@ -35,6 +35,34 @@ function aalVan(authorization: string | null): string | null {
     return JSON.parse(atob(b64)).aal ?? null;
   } catch {
     return null;
+  }
+}
+
+/* Verbruik van één aanroep wegschrijven in api_gebruik (tabblad AI-kosten).
+   Met de service-role-sleutel, die Supabase zelf aan elke edge function geeft;
+   de app zelf mag in die tabel alleen lezen. Mislukt het, dan gaat het
+   antwoord gewoon door naar het dashboard — alleen de regel ontbreekt dan. */
+async function logGebruik(model: string, bron: string | null, status: number, tekst: string) {
+  try {
+    const u = (JSON.parse(tekst) || {}).usage;
+    if (!u) return;
+    const url = Deno.env.get("SUPABASE_URL"), sr = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !sr) return;
+    const r = await fetch(url + "/rest/v1/api_gebruik", {
+      method: "POST",
+      headers: { "content-type": "application/json", "apikey": sr, "authorization": "Bearer " + sr, "prefer": "return=minimal" },
+      body: JSON.stringify({
+        model, bron: bron ? bron.slice(0, 40) : null, status,
+        input_tokens: u.input_tokens || 0,
+        output_tokens: u.output_tokens || 0,
+        cache_schrijf: u.cache_creation_input_tokens || 0,
+        cache_lees: u.cache_read_input_tokens || 0,
+        web_zoek: (u.server_tool_use && u.server_tool_use.web_search_requests) || 0,
+      }),
+    });
+    if (!r.ok) console.error("api_gebruik:", r.status, await r.text());
+  } catch (fout) {
+    console.error("api_gebruik:", (fout as Error).message);
   }
 }
 
@@ -103,7 +131,13 @@ Deno.serve(async (req: Request) => {
 
   /* Het antwoord van Anthropic ongewijzigd doorgeven — ook bij een foutstatus,
      zodat het dashboard de echte foutmelding kan tonen. */
-  return new Response(await antwoord.text(), {
+  const tekst = await antwoord.text();
+  let model = String(verzoek.model ?? "");
+  try { model = JSON.parse(tekst).model || model; } catch { /* geen JSON */ }
+  const loggen = logGebruik(model, req.headers.get("x-lroks-bron"), antwoord.status, tekst);
+  // @ts-ignore: EdgeRuntime bestaat alleen in de Supabase-runtime
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(loggen); else await loggen;
+  return new Response(tekst, {
     status: antwoord.status,
     headers: { ...corsHeaders(origin), "content-type": "application/json" },
   });
