@@ -2206,6 +2206,25 @@ const eurP = n => {
 };
 const MAANDEN = ["JAN","FEB","MRT","APR","MEI","JUN","JUL","AUG","SEP","OKT","NOV","DEC"];
 const esc = t => String(t ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+/* Alfabetisch sorteren waarbij getallen als getal tellen, ook met een komma:
+   "Ymvk 5x2,5mm" komt vóór "Ymvk 5x10mm", "Kabelschoen 6mm" vóór "Kabelschoen 10mm"
+   en "Adereindhuls 1mm" vóór "1,5mm". Hoofdletters, accenten, spaties en
+   streepjes tellen niet mee ("YMVK" = "Ymvk", "Kabelschoen - 25mm" = "Kabelschoen 25mm"). */
+const natTekst = new Intl.Collator("nl", { sensitivity: "base", ignorePunctuation: true });
+const natDelen = s => String(s ?? "").match(/\d+(?:[.,]\d+)?|\D+/g) || [];
+const natGetal = t => parseFloat(t.replace(",", "."));
+function natVergelijk(a, b){
+  const x = natDelen(a), y = natDelen(b);
+  for (let i = 0; i < Math.min(x.length, y.length); i++){
+    const xg = /^\d/.test(x[i]), yg = /^\d/.test(y[i]);
+    const d = xg && yg ? natGetal(x[i]) - natGetal(y[i])
+      : xg !== yg ? (xg ? -1 : 1)          // getal vóór tekst
+      : natTekst.compare(x[i], y[i]);
+    if (d) return d;
+  }
+  return (x.length - y.length) || natTekst.compare(String(a ?? ""), String(b ?? ""));
+}
+const opNaamNat = (a, b) => natVergelijk(a.naam, b.naam);
 function vandaagISO(){
   const d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
@@ -2860,10 +2879,10 @@ async function laadAlles(){
     const eerste = [kl,pr,cat,prod,inst,ur,km,ft,pp].find(r => r.error);
     if (eerste) throw eerste.error;
 
-    cache.klanten = kl.data || [];
-    cache.projecten = pr.data || [];
+    cache.klanten = (kl.data || []).sort(opNaamNat);
+    cache.projecten = (pr.data || []).sort(opNaamNat);
     cache.categorieen = cat.data || [];
-    cache.producten = prod.data || [];
+    cache.producten = (prod.data || []).sort(opNaamNat);
     cache.onderdelen = po.data || [];
     cache.inst = {};
     (inst.data || []).forEach(r => cache.inst[r.sleutel] = r.waarde);
@@ -2871,12 +2890,12 @@ async function laadAlles(){
     kmData = km.data || [];
     factData = ft.data || [];
     cache.prijzen = pp.data || [];
-    gwData = gw.data || [];
+    gwData = (gw.data || []).sort(opNaamNat);
     cache.regels = fr.data || [];
     cache.mutaties = vm.data || [];
     cache.vasteLasten = vl.data || [];
     cache.correcties = fc.data || [];
-    cache.klussen = kls.data || [];
+    cache.klussen = (kls.data || []).sort(opNaamNat);
     cache.logboek = lb.error ? [] : (lb.data || []);
     invRegels = ir.error ? [] : (ir.data || []);
 
@@ -2968,7 +2987,7 @@ function vulSelects(){
 
   /* leveranciers die je al eens gebruikt hebt, voor de autocomplete */
   const levs = [...new Set(factData.filter(f => f.type === "inkoop" && f.leverancier)
-    .map(f => f.leverancier))].sort();
+    .map(f => f.leverancier))].sort(natVergelijk);
   $("ikLevLijst").innerHTML = levs.map(l => '<option value="' + esc(l) + '">').join("");
 
   bijwerkKmHint();
@@ -4692,7 +4711,7 @@ $("npOpslaan").addEventListener("click", async () => {
   $("npOpslaan").disabled = false;
   if (error) { console.error(error); toast("Toevoegen mislukt: " + (error.message || "onbekende fout")); return; }
   cache.producten.push(data);
-  cache.producten.sort((a,b) => a.naam.localeCompare(b.naam));
+  cache.producten.sort(opNaamNat);
   vulSelects();
   renderVoorraad();
   $("pProduct").value = data.id;
@@ -4954,7 +4973,7 @@ $("klOpslaan").addEventListener("click", async () => {
   $("klantForm").style.display = "none";
   toast("Klant opgeslagen");
   const { data } = await db.from("klanten").select("*").order("naam");
-  cache.klanten = data || [];
+  cache.klanten = (data || []).sort(opNaamNat);
   vulSelects(); renderKlanten(); renderProjecten(); renderHoofd();
 });
 
@@ -4966,7 +4985,7 @@ $("klVerwijder").addEventListener("click", async () => {
   $("klantForm").style.display = "none";
   toast("Klant verwijderd");
   const { data } = await db.from("klanten").select("*").order("naam");
-  cache.klanten = data || [];
+  cache.klanten = (data || []).sort(opNaamNat);
   vulSelects(); renderKlanten(); renderProjecten(); renderHoofd();
 });
 
@@ -5403,6 +5422,7 @@ $("pkToevoegen").addEventListener("click", async () => {
   const wasBewerken = !!bewerkKlusId;
   if (wasBewerken) cache.klussen = cache.klussen.map(k => k.id === data.id ? data : k);
   else cache.klussen.push(data);
+  cache.klussen.sort(opNaamNat);
   toast(wasBewerken ? "Klus bijgewerkt" : "Klus toegevoegd");
   if (bewerkProjectId === projectId) renderKlussen(bewerkProjectId);
   renderKlussenTab();
@@ -5757,7 +5777,7 @@ $("prOpslaan").addEventListener("click", async () => {
   $("projForm").style.display = "none";
   toast("Project opgeslagen");
   const { data } = await db.from("projecten").select("*").order("aangemaakt_op", { ascending:false });
-  cache.projecten = data || [];
+  cache.projecten = (data || []).sort(opNaamNat);
   vulSelects(); renderProjecten(); renderHoofd();
 });
 
@@ -5786,7 +5806,7 @@ $("prVerwijder").addEventListener("click", async () => {
   $("projForm").style.display = "none";
   toast("Project verwijderd" + (mutaties && mutaties.length ? " — voorraad bijgewerkt" : ""));
   const { data } = await db.from("projecten").select("*").order("aangemaakt_op", { ascending:false });
-  cache.projecten = data || [];
+  cache.projecten = (data || []).sort(opNaamNat);
   // klussen gaan in de database mee met het project (cascade) — hier ook,
   // anders blijven ze tot herladen in het Klussen-tabblad staan met project '—'
   cache.klussen = cache.klussen.filter(k => k.project_id !== bewerkProjectId);
@@ -6070,7 +6090,7 @@ $("vSamenGa").addEventListener("click", async () => {
 
 async function herlaadProducten(){
   const { data } = await db.from("producten").select("*").order("naam");
-  cache.producten = data || [];
+  cache.producten = (data || []).sort(opNaamNat);
   vulSelects();
   renderVoorraad();
   renderControle();
@@ -6633,7 +6653,7 @@ function korteNaam(oms){
    bovenaan, zodat je ziet of het product daar al in staat; de rest eronder. */
 function pfKoppelOpties(catId, gekozen){
   const optie = p => '<option value="' + p.id + '"' + (gekozen === p.id ? ' selected' : '') + '>' + esc(p.naam) + '</option>';
-  const opNaam = (a, b) => a.naam.localeCompare(b.naam, "nl");
+  const opNaam = opNaamNat;
   const vast = '<option value="_skip"' + (gekozen === "_skip" ? ' selected' : '') + '>— overslaan —</option>' +
     '<option value="_nieuw"' + (gekozen === "_nieuw" ? ' selected' : '') + '>+ Nieuw product</option>';
   if (!catId) return vast + [...cache.producten].sort(opNaam).map(optie).join("");
@@ -6781,7 +6801,7 @@ $("pfVerwerk").addEventListener("click", async () => {
           op_voorraad: true, voorraad: 0, leverancier: lev
         }).select().single();
         productId = (!npF && np) ? np.id : null;
-        if (productId){ cache.producten.push(np); nieuw++; }
+        if (productId){ cache.producten.push(np); cache.producten.sort(opNaamNat); nieuw++; }
       } else if (keuze === "_nieuw"){
         productId = null;
       }
@@ -6947,7 +6967,7 @@ $("gwFilter").addEventListener("change", renderGereedschap);
 
 async function herlaadGereedschap(){
   const { data } = await db.from("gereedschap").select("*").order("naam");
-  gwData = data || [];
+  gwData = (data || []).sort(opNaamNat);
   renderGereedschap();
 }
 
@@ -7496,7 +7516,7 @@ async function herlaadFacturen(){
   renderHoofd();
   renderFinancieel();
   const levs = [...new Set(factData.filter(f => f.type === "inkoop" && f.leverancier)
-    .map(f => f.leverancier))].sort();
+    .map(f => f.leverancier))].sort(natVergelijk);
   $("ikLevLijst").innerHTML = levs.map(l => '<option value="' + esc(l) + '">').join("");
 }
 
@@ -9014,7 +9034,7 @@ function openBtwBron(soort, id){
    in het gekozen jaar, per land gegroepeerd met een subtotaal. */
 function renderBtwBuiten(jaar){
   const items = btwBronnenKwartaal(jaar, -1).filter(i => i.richting === "buiten");
-  const landen = [...new Set(items.map(i => i.land))].sort((a, b) => btwLandNaam(a).localeCompare(btwLandNaam(b)));
+  const landen = [...new Set(items.map(i => i.land))].sort((a, b) => natVergelijk(btwLandNaam(a), btwLandNaam(b)));
   const rij = i =>
     '<tr class="klik" data-btwsoort="' + i.soort + '" data-btwid="' + i.id + '"><td>' + fmtDatum(i.datum) + '</td>' +
     '<td class="tekst">' + esc(i.omschrijving) + (i.soort === "los" ? ' <span style="color:var(--ink3)">· losse betaling</span>' : '') + (i.bijlage ? ' 📎' : '') + '</td>' +
@@ -10394,6 +10414,7 @@ async function accepteerOfferte(o){
     if (error || !data){ console.error(error); toast("Project aanmaken mislukt"); return; }
     nieuw = data;
     cache.projecten.push(nieuw);
+    cache.projecten.sort(opNaamNat);
   }
   let nieuweKlus = null;
   if (vast){
@@ -10411,7 +10432,7 @@ async function accepteerOfferte(o){
   await db.from("offertes").update({ status: "geaccepteerd", project_id: nieuw.id }).eq("id", o.id);
   // alleen de nieuwe klus: het project kan al bestaan en dan staan de
   // klussen die er al in zaten ook al in de cache
-  if (nieuweKlus) cache.klussen.push(nieuweKlus);
+  if (nieuweKlus){ cache.klussen.push(nieuweKlus); cache.klussen.sort(opNaamNat); }
   vulSelects();
   ["uProject","kProject","pProject","erProject"].forEach((projId, i) =>
     vulKlusSelect(projId, ["uKlus","kKlus","pKlus","erKlus"][i]));
@@ -10716,7 +10737,7 @@ async function ofaVoerUit(naam, inv){
     const { data, error } = await db.from("klanten").insert(rij).select().single();
     if (error) throw new Error(error.message);
     const { data: alle } = await db.from("klanten").select("*").order("naam");
-    cache.klanten = alle || [];
+    cache.klanten = (alle || []).sort(opNaamNat);
     vulSelects(); renderKlanten(); vulOffKlanten();
     $("offKlant").value = data.id;
     toast("Klant toegevoegd: " + data.naam);
