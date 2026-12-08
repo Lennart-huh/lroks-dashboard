@@ -227,7 +227,7 @@ nav.onderbalk{display:none}
   nav.onderbalk button .streep{width:18px;height:2px;border-radius:2px;background:currentColor;opacity:.5}
   nav.onderbalk button.actief{color:var(--ink)}
   nav.onderbalk button.actief .streep{opacity:1}
-  .sheet{position:fixed;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));left:0;right:0;z-index:29;background:var(--surface);border-top:1px solid var(--line);padding:14px 16px 18px}
+  .sheet{position:fixed;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));left:0;right:0;z-index:29;background:var(--surface);border-top:1px solid var(--line);padding:14px 16px 18px;max-height:calc(100vh - var(--nav-h) - env(safe-area-inset-bottom) - 40px);max-height:calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom) - 40px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   .sheet.open{display:block}
   .sheet button{display:block;width:100%;text-align:left;padding:12px 13px;border:none;background:none;color:var(--ink);font-size:.9rem;font-weight:500;border-bottom:1px solid var(--line);cursor:pointer}
   .sheet button:last-child{border-bottom:none}
