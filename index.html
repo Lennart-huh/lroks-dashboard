@@ -1948,7 +1948,10 @@ nav.onderbalk{display:none}
       </div>
       <div class="tab" id="tab-aikosten">
         <div class="tab-kop"><h2>AI-kosten</h2>
-          <button class="knop klein stil" id="akVernieuw">VERNIEUWEN</button>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <a class="knop klein" id="akTegoed" href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;margin-top:0">TEGOED KOPEN ↗</a>
+            <button class="knop klein stil" id="akVernieuw">VERNIEUWEN</button>
+          </div>
         </div>
         <div class="grid4">
           <div class="card"><div class="k">Vandaag</div><div class="v" id="akVandaag">—</div><div class="m" id="akVandaagSub"></div></div>
@@ -1961,7 +1964,7 @@ nav.onderbalk{display:none}
           <thead><tr><th>Datum</th><th class="r">Aanroepen</th><th class="r">Assistent</th><th class="r">Offertes</th><th class="r">Inkoop-PDF</th><th class="r">Aanvragen</th><th class="r">Totaal</th></tr></thead>
           <tbody id="akBody"></tbody>
         </table></div>
-        <div class="hint" id="akUitleg">Het dashboard houdt dit zelf bij: elke vraag aan Claude (assistent in Controle, offerte-assistent, inkoop-PDF inlezen, aanvragen toetsen) wordt met het aantal tokens opgeslagen. Bedragen zijn een schatting in euro (dollarprijs van Anthropic × 0,87), excl. btw. Het bijhouden loopt vanaf 6 december 2026; wat daarvoor is verbruikt staat alleen op console.anthropic.com.</div>
+        <div class="hint" id="akUitleg">Het dashboard houdt dit zelf bij: elke vraag aan Claude (assistent in Controle, offerte-assistent, inkoop-PDF inlezen, aanvragen toetsen) wordt met het aantal tokens opgeslagen. Bedragen zijn een schatting in euro (dollarprijs van Anthropic × 0,87), excl. btw. Het bijhouden loopt vanaf 6 december 2026; wat daarvoor is verbruikt staat alleen op console.anthropic.com. Tegoed bijkopen (of automatisch laten aanvullen) doe je op <a href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener" style="color:var(--accent)">de facturatiepagina van Anthropic ↗</a>.</div>
       </div>
 
       <div class="tab" id="tab-btw">
