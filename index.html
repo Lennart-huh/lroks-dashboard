@@ -1004,7 +1004,7 @@ nav.onderbalk{display:none}
       <div class="tab" id="tab-klussen">
         <div class="tab-kop"><h2>Klussen</h2>
           <button type="button" class="knop klein" id="klNieuw" style="margin-top:0">+ Nieuwe klus</button></div>
-        <div class="hint" style="margin-bottom:14px">Alle klussen uit al je projecten in één overzicht — bij een vaste
+        <div class="hint" style="margin-bottom:14px">Alle klussen uit al je projecten in één overzicht (ook klussen die nog in geen project staan) — bij een vaste
           prijs zie je meteen of die winst of verlies heeft opgeleverd. Klik op een klus om hem te bekijken en te wijzigen.</div>
         <div class="tbl-wrap"><table>
           <thead><tr><th>Klus</th><th>Project</th><th>Prijstype</th><th class="r">Vaste prijs</th>
@@ -2983,7 +2983,7 @@ function vulSelects(){
     open.map(p => '<option value="' + p.id + '">' + esc(p.naam) + '</option>').join("");
   $("erProject").innerHTML = '<option value="">— kies project —</option>' +
     open.map(p => '<option value="' + p.id + '">' + esc(p.naam) + '</option>').join("");
-  $("pkProject").innerHTML = '<option value="">— kies project —</option>' +
+  $("pkProject").innerHTML = '<option value="">— nog geen project —</option>' +
     cache.projecten.map(p => '<option value="' + p.id + '">' + esc(p.naam) + '</option>').join("");
 
   $("pZoekCategorie").innerHTML = '<option value="">Alle categorieën</option>' +
@@ -3366,7 +3366,7 @@ const AS_SCHEMA = [
   "losse_betalingen: betalingen zonder factuur: betaald_op, richting (uit/in), bedrag, tegenpartij, omschrijving, btw_pct, btw_bedrag, btw_land (landcode bij buitenlandse btw, leeg = NL), categorie, bijlage",
   "klanten: id, naam, contactpersoon, email, telefoon, adres, postcode, plaats, kvk, btw_nummer, notities",
   "projecten: id, klant_id, naam, omschrijving, status, prijstype, vaste_prijs, geschat_uren, geschat_kosten, geschat_km, aangemaakt_op",
-  "klussen: id, project_id, naam, prijstype, vaste_prijs, status, meerwerk, geschat_uren, geschat_kosten, geschat_km",
+  "klussen: id, project_id (leeg = nog geen project, klus alvast klaargezet uit een offerte), klant_id, offerte_id, naam, prijstype, vaste_prijs, status, meerwerk, geschat_uren, geschat_kosten, geschat_km",
   "project_extra_regels: losse regels en kostenposten bij een project: project_id, klus_id, omschrijving, aantal, eenheid, prijs, datum, tijd, gefactureerd, kostenpost, opslag_pct",
   "project_verwacht_materiaal: project_id, product_id, naam, aantal",
   "uren: datum, tijd, soort (werk/reis/kantoor), aantal, tarief, project_id, klant_id, klus_id, omschrijving, gefactureerd",
@@ -5388,7 +5388,7 @@ function startKlusBewerken(id){
   if (pkMeerwerk) schakel("pkMeerwerk","pkOpdracht"); else schakel("pkOpdracht","pkMeerwerk");
   $("pkToevoegen").textContent = "Wijziging opslaan";
   $("pkVerwijder").style.display = "inline-block";
-  $("klVergelijkNaam").textContent = k.naam + " — " + projectNaamVan(k.project_id);
+  $("klVergelijkNaam").textContent = k.naam + " — " + klusWaar(k);
   renderKlusDetail(k);
   pkWinstHint();
   $("klVergelijkBlok").style.display = "block";
@@ -5423,12 +5423,17 @@ $("pkVast").addEventListener("click", pkWinstHint);
 $("pkUurbasis").addEventListener("click", pkWinstHint);
 
 $("pkToevoegen").addEventListener("click", async () => {
-  const projectId = $("pkProject").value;
-  if (!projectId) { toast("Kies een project"); return; }
+  // een klus mag (nog) zonder project: dan werk je alvast vooruit en koppel
+  // je hem later aan een project, zodra je er uren/km/materiaal op schrijft
+  const projectId = $("pkProject").value || null;
   const naam = $("pkNaam").value.trim();
   if (!naam) { toast("Vul een naam voor de klus in"); return; }
+  const oud = bewerkKlusId ? cache.klussen.find(x => x.id === bewerkKlusId) : null;
+  const project = projectId ? cache.projecten.find(p => p.id === projectId) : null;
   const rij = {
     project_id: projectId, naam, prijstype: pkPrijstype, status: pkStatus, meerwerk: pkMeerwerk,
+    // klant volgt het project; zonder project blijft de klant van de offerte staan
+    klant_id: project ? (project.klant_id || null) : (oud ? oud.klant_id || null : null),
     vaste_prijs: pkPrijstype === "vast" ? (parseFloat($("pkVastePrijs").value) || 0) : null,
     geschat_uren: pkPrijstype === "vast" ? (parseFloat($("pkGeschatUren").value) || null) : null,
     geschat_kosten: pkPrijstype === "vast" ? (parseFloat($("pkGeschatKosten").value) || null) : null,
@@ -5443,6 +5448,13 @@ $("pkToevoegen").addEventListener("click", async () => {
   }
   $("pkToevoegen").disabled = false;
   if (fout){ console.error(fout); toast("Opslaan mislukt"); return; }
+  // klus uit een offerte nu in een project gezet? Dan de offerte er ook aan
+  // hangen (alleen als die nog geen project had)
+  if (projectId && data.offerte_id){
+    await db.from("offertes").update({ project_id: projectId }).eq("id", data.offerte_id).is("project_id", null);
+    const of = offerteData.find(o => o.id === data.offerte_id);
+    if (of && !of.project_id) of.project_id = projectId;
+  }
   const wasBewerken = !!bewerkKlusId;
   if (wasBewerken) cache.klussen = cache.klussen.map(k => k.id === data.id ? data : k);
   else cache.klussen.push(data);
@@ -5473,6 +5485,11 @@ $("pkVerwijder").addEventListener("click", async () => {
 
 /* ---- Klussen-tabblad: alle klussen uit alle projecten in één overzicht ---- */
 const projectNaamVan = id => { const p = cache.projecten.find(x => x.id === id); return p ? p.naam : "—"; };
+/* project van een klus, of — bij een klus zonder project — de klant erbij */
+const klusWaar = k => k.project_id ? projectNaamVan(k.project_id)
+  : "nog geen project" + (k.klant_id && klantNaam(k.klant_id) ? " · " + klantNaam(k.klant_id) : "");
+const klusWaarCel = k => k.project_id ? esc(projectNaamVan(k.project_id))
+  : '<span class="chip grijs">NOG GEEN PROJECT</span>' + (k.klant_id && klantNaam(k.klant_id) ? " " + esc(klantNaam(k.klant_id)) : "");
 
 function renderKlussenTab(){
   const body = $("klBody");
@@ -5497,7 +5514,7 @@ function renderKlussenTab(){
     const winst = Number(k.vaste_prijs || 0) - kosten.werkelijkeTotaal;
     return '<tr class="klik" data-klid="' + k.id + '">' +
       '<td class="tekst">' + esc(k.naam) + '</td>' +
-      '<td class="tekst">' + esc(projectNaamVan(k.project_id)) + '</td>' +
+      '<td class="tekst">' + klusWaarCel(k) + '</td>' +
       '<td>Vaste prijs</td>' +
       '<td class="r">' + eur2(k.vaste_prijs || 0) + '</td>' +
       '<td class="r">' + kostCel(k, kosten) + '</td>' +
@@ -5509,7 +5526,7 @@ function renderKlussenTab(){
     const kosten = berekenWerkelijkeKosten("klus_id", k.id);
     return '<tr class="klik" data-klid="' + k.id + '">' +
       '<td class="tekst">' + esc(k.naam) + '</td>' +
-      '<td class="tekst">' + esc(projectNaamVan(k.project_id)) + '</td>' +
+      '<td class="tekst">' + klusWaarCel(k) + '</td>' +
       '<td>Uurbasis</td>' +
       '<td class="r">—</td>' +
       '<td class="r">' + kostCel(k, kosten) + '</td>' +
@@ -10307,7 +10324,7 @@ async function openOfferte(id){
   // status 'geaccepteerd' zegt niets over of er al een project bestaat (dat
   // zet je apart via de knop hieronder) — dus die blijft zichtbaar tot er
   // echt een project aan hangt, anders kom je vast te zitten
-  $("offAccepteren").style.display = o.project_id ? "none" : "inline-block";
+  $("offAccepteren").style.display = offIsVerwerkt(o) ? "none" : "inline-block";
   const { data } = await db.from("offerte_regels").select("*").eq("offerte_id", id).order("aangemaakt_op");
   offerteRegels = (data || []).map(r => ({
     omschrijving: r.omschrijving, eenheid: r.eenheid, aantal: Number(r.aantal), prijs: Number(r.prijs), product_id: r.product_id
@@ -10352,8 +10369,9 @@ $("offOpslaan").addEventListener("click", async () => {
   // dat gebeurt alleen via de aparte 'Accepteren'-knop. Onthoud dat hier
   // (opslaan zelf raakt project_id nooit aan) zodat die knop na het
   // opslaan niet per ongeluk verdwijnt zonder dat er een project is.
+  // (of een klus zonder project: ook dan is de offerte al verwerkt)
   const bestaandProjectId = bewerkOfferteId
-    ? (offerteData.find(x => x.id === bewerkOfferteId) || {}).project_id || null : null;
+    ? offIsVerwerkt(offerteData.find(x => x.id === bewerkOfferteId) || {}) : false;
   const vast = offertePrijstype === "vast";
   if (!vast && !offerteRegels.length) { toast("Voeg minstens 1 regel toe"); return; }
   if (vast && !(parseFloat($("offVastePrijs").value) > 0)) { toast("Vul de vaste prijs in"); return; }
@@ -10418,22 +10436,29 @@ $("offKlantKopieer").addEventListener("click", async () => {
    Gekoppelde producten blijven in de offerte (bestellijst); bij 'vast'
    voeden ze de geschatte materiaalkosten (kostprijs) voor de vergelijking
    'vaste prijs vs. werkelijk' bij de klus. */
+/* Is er al iets van deze offerte gemaakt: een project, of een klus (die
+   kan nog zonder project staan)? Dan geen Accepteren-knop meer. */
+const offIsVerwerkt = o => !!(o && o.id && (o.project_id || cache.klussen.some(k => k.offerte_id === o.id)));
+
 async function accepteerOfferte(o){
   const naam = o.naam || o.nummer || "Nieuw project";
   const vast = o.prijstype === "vast";
   let projectId = null;
   if (vast){
     projectId = await kiesKlusProject(o);
-    if (projectId === null){ toast("Niet geaccepteerd — geen project gekozen"); return; }
+    if (projectId === null){ toast("Niet geaccepteerd — geannuleerd"); return; }
   }
+  // 'geen': klus zonder project, om alvast vooruit te werken; het project
+  // kies je later in de klus zelf (tabblad Klussen)
+  const zonderProject = vast && projectId === "geen";
   const { data: regelsData } = await db.from("offerte_regels").select("*").eq("offerte_id", o.id);
   const producten = (regelsData || []).filter(r => r.product_id);
   const geschatKosten = producten.reduce((s, r) => {
     const p = cache.producten.find(x => x.id === r.product_id);
     return s + Number(r.aantal || 0) * Number(p ? (p.inkoopprijs || 0) : 0);
   }, 0);
-  let nieuw = cache.projecten.find(p => p.id === projectId);
-  if (!nieuw){
+  let nieuw = zonderProject ? null : cache.projecten.find(p => p.id === projectId);
+  if (!nieuw && !zonderProject){
     const { data, error } = await db.from("projecten").insert({
       naam, klant_id: o.klant_id || null, status: "open",
       omschrijving: "Ontstaan uit offerte " + (o.nummer || "")
@@ -10446,24 +10471,31 @@ async function accepteerOfferte(o){
   let nieuweKlus = null;
   if (vast){
     const { data: klusData, error: klusFout } = await db.from("klussen").insert({
-      project_id: nieuw.id, naam, prijstype: "vast", status: "open",
+      project_id: nieuw ? nieuw.id : null, naam, prijstype: "vast", status: "open",
+      klant_id: (nieuw ? nieuw.klant_id : o.klant_id) || null, offerte_id: o.id,
       vaste_prijs: o.bedrag_excl || 0,
       // reisuren schrijf je in het project als gewone uren, dus die tellen mee
       geschat_uren: (Number(o.geschat_uren || 0) + Number(o.geschat_reisuren || 0)) || null,
       geschat_kosten: r2(geschatKosten),
       geschat_km: o.geschat_km || null
     }).select().single();
-    if (klusFout) console.error(klusFout);
+    if (klusFout){
+      console.error(klusFout);
+      // zonder project is de klus het enige resultaat: dan niet accepteren
+      if (zonderProject){ toast("Klus aanmaken mislukt"); return; }
+    }
     nieuweKlus = klusData;
   }
-  await db.from("offertes").update({ status: "geaccepteerd", project_id: nieuw.id }).eq("id", o.id);
+  await db.from("offertes").update({ status: "geaccepteerd", project_id: nieuw ? nieuw.id : null }).eq("id", o.id);
   // alleen de nieuwe klus: het project kan al bestaan en dan staan de
   // klussen die er al in zaten ook al in de cache
   if (nieuweKlus){ cache.klussen.push(nieuweKlus); cache.klussen.sort(opNaamNat); }
   vulSelects();
   ["uProject","kProject","pProject","erProject"].forEach((projId, i) =>
     vulKlusSelect(projId, ["uKlus","kKlus","pKlus","erKlus"][i]));
-  toast(vast ? "Klus '" + naam + "' aangemaakt in " + nieuw.naam : "Project '" + naam + "' aangemaakt");
+  toast(!vast ? "Project '" + naam + "' aangemaakt"
+    : nieuw ? "Klus '" + naam + "' aangemaakt in " + nieuw.naam
+    : "Klus '" + naam + "' aangemaakt, nog zonder project");
   $("offDetail").style.display = "none";
   await herlaadOffertes();
   toonTab(vast ? "klussen" : "projecten");
@@ -10483,9 +10515,11 @@ function kiesKlusProject(o){
       || String(b.aangemaakt_op || "").localeCompare(String(a.aangemaakt_op || "")));
   $("offProjectKeuze").innerHTML = lijst.map(p =>
     '<option value="' + p.id + '">' + esc(p.naam) + (p.status === "open" ? "" : " (" + esc(p.status) + ")") + '</option>'
-  ).join("") + '<option value="nieuw">+ Nieuw project "' + esc(o.naam || o.nummer || "Nieuw project") + '"</option>';
+  ).join("") + '<option value="nieuw">+ Nieuw project "' + esc(o.naam || o.nummer || "Nieuw project") + '"</option>'
+    + '<option value="geen">Nog geen project — later koppelen</option>';
   $("offProjectSub").textContent = (klant ? "Projecten van " + klant.naam : "Deze offerte heeft geen klant — projecten zonder klant")
-    + (lijst.length ? "" : " (nog geen, dus er komt een nieuw project)") + ".";
+    + (lijst.length ? "" : " (nog geen)") + ". Kies 'Nog geen project' om de klus alvast klaar te zetten;"
+    + " het project kies je later in de klus op het tabblad Klussen.";
   $("offProjectOverlay").classList.add("open");
   return new Promise(resolve => {
     const klaar = waarde => {
