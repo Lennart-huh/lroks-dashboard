@@ -469,7 +469,7 @@ nav.onderbalk{display:none}
             <div class="veld"><label>Project</label><select id="uProject"></select></div>
             <div class="veld"><label>Klant</label><select id="uKlant"></select></div>
           </div>
-          <div class="veld"><label>Klus binnen dit project (optioneel)</label><select id="uKlus"><option value="">— geen, rechtstreeks op project —</option></select></div>
+          <div class="veld"><label>Klus (optioneel)</label><select id="uKlus"><option value="">— geen, rechtstreeks op project —</option></select></div>
           <div class="veld"><label>Omschrijving</label><input type="text" id="uOmschrijving" placeholder="wat heb je gedaan"></div>
           <button class="knop" id="uOpslaan">Uren opslaan</button>
           <button class="knop klein stil" id="uAnnuleer" style="display:none">Wijzigen annuleren</button>
@@ -487,7 +487,7 @@ nav.onderbalk{display:none}
             <div class="veld"><label>Project</label><select id="kProject"></select></div>
             <div class="veld"><label>Klant / bedrijf</label><select id="kKlant"></select></div>
           </div>
-          <div class="veld"><label>Klus binnen dit project (optioneel)</label><select id="kKlus"><option value="">— geen, rechtstreeks op project —</option></select></div>
+          <div class="veld"><label>Klus (optioneel)</label><select id="kKlus"><option value="">— geen, rechtstreeks op project —</option></select></div>
           <div class="rij2">
             <div class="veld"><label>Type rit</label>
               <div class="schakel">
@@ -504,7 +504,7 @@ nav.onderbalk{display:none}
         <!-- PRODUCT -->
         <div class="subform form-card" id="sub-product">
           <div class="veld"><label>Project</label><select id="pProject"></select></div>
-          <div class="veld"><label>Klus binnen dit project (optioneel)</label><select id="pKlus"><option value="">— geen, rechtstreeks op project —</option></select></div>
+          <div class="veld"><label>Klus (optioneel)</label><select id="pKlus"><option value="">— geen, rechtstreeks op project —</option></select></div>
           <div class="rij2">
             <div class="veld"><label>Zoek product</label>
               <input type="search" id="pZoek" placeholder="naam, omschrijving of artikelnummer" autocomplete="off"></div>
@@ -546,7 +546,7 @@ nav.onderbalk{display:none}
         <!-- EXTRA REGEL -->
         <div class="subform form-card" id="sub-extra">
           <div class="veld"><label>Project</label><select id="erProject"></select></div>
-          <div class="veld"><label>Klus binnen dit project (optioneel)</label><select id="erKlus"><option value="">— geen, rechtstreeks op project —</option></select></div>
+          <div class="veld"><label>Klus (optioneel)</label><select id="erKlus"><option value="">— geen, rechtstreeks op project —</option></select></div>
           <div class="veld"><label>Soort</label>
             <div class="schakel">
               <button type="button" id="erSoortRegel" class="aan">Gewone regel</button>
@@ -1016,7 +1016,10 @@ nav.onderbalk{display:none}
             <b id="klVergelijkNaam"></b>
             <button type="button" class="knop klein stil" id="klVergelijkSluit" style="margin-top:0">Sluiten</button>
           </div>
-          <div class="veld"><label>Project</label><select id="pkProject"></select></div>
+          <div class="rij2">
+            <div class="veld"><label>Project</label><select id="pkProject"></select></div>
+            <div class="veld"><label>Offerte</label><select id="pkOfferte"></select></div>
+          </div>
           <div class="rij2">
             <div class="veld"><label>Naam</label><input type="text" id="pkNaam" placeholder="bv. Groepenkast garage"></div>
             <div class="veld"><label>Prijstype</label>
@@ -1051,9 +1054,22 @@ nav.onderbalk{display:none}
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button class="knop klein" id="pkToevoegen">Klus toevoegen</button>
+            <button class="knop klein stil" id="pkFactureer" style="display:none" title="Factuur maken van alles wat aan deze klus hangt en nog niet gefactureerd is">Factureren</button>
             <button class="knop klein gevaar" id="pkVerwijder" style="display:none;margin-left:auto">Verwijderen</button>
           </div>
           <div id="klDetail">
+          <div id="klOfferteBlok" style="display:none">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin:18px 0 4px">
+              <b style="font-size:.82rem;color:var(--ink3)" id="klOfferteKop">OFFERTE</b>
+              <button type="button" class="knop klein stil" id="klOfferteOpen" style="margin-top:0">Offerte openen</button>
+            </div>
+            <div class="hint" style="margin-bottom:6px">Wat er op de offerte staat, wat je al op deze klus hebt gebruikt en wat je
+              nog moet bestellen (nog nodig min wat er op voorraad ligt). Klik op een product om het in Voorraad te openen.</div>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>Product</th><th class="r">Offerte</th><th class="r">Gebruikt</th><th class="r">Nog nodig</th><th class="r">Voorraad</th><th></th></tr></thead>
+              <tbody id="klOfferteBody"></tbody>
+            </table></div>
+          </div>
           <b id="klDetailKop" style="font-size:.82rem;color:var(--ink3);display:block;margin:18px 0 4px">VASTE PRIJS VS WERKELIJK</b>
           <div class="tbl-wrap"><table>
             <thead><tr><th></th><th class="r">Geschat</th><th class="r">Werkelijk</th></tr></thead>
@@ -1082,6 +1098,13 @@ nav.onderbalk{display:none}
             <div class="tbl-wrap"><table>
               <thead><tr><th>Datum</th><th>Product</th><th class="r">Aantal</th><th class="r">Inkoopprijs</th><th class="r">Kosten</th></tr></thead>
               <tbody id="klProdBody"></tbody>
+            </table></div>
+          </div>
+          <div style="margin-top:14px">
+            <b style="font-size:.82rem;color:var(--ink3)">EXTRA REGELS EN KOSTENPOSTEN</b>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>Datum</th><th>Omschrijving</th><th class="r">Aantal</th><th class="r">Prijs</th><th class="r">Totaal</th></tr></thead>
+              <tbody id="klExtraBody"></tbody>
             </table></div>
           </div>
           </div>
@@ -2979,9 +3002,9 @@ function vulSelects(){
     open.map(p => '<option value="' + p.id + '">' + esc(p.naam) + '</option>').join("");
   $("uProject").innerHTML = pOpties;
   $("kProject").innerHTML = pOpties;
-  $("pProject").innerHTML = '<option value="">— kies project —</option>' +
+  $("pProject").innerHTML = '<option value="">— geen project (kies een klus) —</option>' +
     open.map(p => '<option value="' + p.id + '">' + esc(p.naam) + '</option>').join("");
-  $("erProject").innerHTML = '<option value="">— kies project —</option>' +
+  $("erProject").innerHTML = '<option value="">— geen project (kies een klus) —</option>' +
     open.map(p => '<option value="' + p.id + '">' + esc(p.naam) + '</option>').join("");
   $("pkProject").innerHTML = '<option value="">— nog geen project —</option>' +
     cache.projecten.map(p => '<option value="' + p.id + '">' + esc(p.naam) + '</option>').join("");
@@ -3021,22 +3044,29 @@ function vulSelects(){
     vulKlusSelect(projId, ["uKlus","kKlus","pKlus","erKlus"][i]));
 }
 
-/* Klussen = optionele deelklussen binnen een project (bv. een vaste-prijs
-   klus binnen een groter project). De keuzelijst toont alleen open klussen
-   van het op dat moment gekozen project, en ververst zodra je van project
-   wisselt. */
+/* Klussen = deelklussen binnen een project (bv. een vaste-prijs klus binnen
+   een groter project), óf losse klussen zonder project. De keuzelijst toont
+   de open klussen van het gekozen project; zonder project gekozen staan er
+   de losse klussen (die in geen project zitten). Ververst bij elke wissel. */
 function vulKlusSelect(projectSelId, klusSelId){
-  const projectId = $(projectSelId).value;
+  const projectId = $(projectSelId).value || null;
   const huidig = $(klusSelId).value;
-  const klussenVoorProject = cache.klussen.filter(k => k.project_id === projectId && k.status === "open");
-  $(klusSelId).innerHTML = '<option value="">— geen, rechtstreeks op project —</option>' +
-    klussenVoorProject.map(k => '<option value="' + k.id + '">' + esc(k.naam) + (k.meerwerk ? " (meerwerk)" : "") + '</option>').join("");
-  if (klussenVoorProject.some(k => k.id === huidig)) $(klusSelId).value = huidig;
+  const lijst = cache.klussen.filter(k => (k.project_id || null) === projectId && k.status === "open");
+  $(klusSelId).innerHTML = '<option value="">' + (projectId ? "— geen, rechtstreeks op project —" : "— geen klus —") + '</option>' +
+    lijst.map(k => '<option value="' + k.id + '">' + esc(k.naam) + (k.meerwerk ? " (meerwerk)" : "") +
+      (!projectId && klantNaam(k.klant_id) ? " · " + esc(klantNaam(k.klant_id)) : "") + '</option>').join("");
+  if (lijst.some(k => k.id === huidig)) $(klusSelId).value = huidig;
 }
 ["uProject","kProject","pProject","erProject"].forEach((projId, i) => {
   const klusId = ["uKlus","kKlus","pKlus","erKlus"][i];
   $(projId).addEventListener("change", () => vulKlusSelect(projId, klusId));
 });
+/* losse klus gekozen (zonder project): klant van die klus invullen */
+[["uKlus","uKlant"],["kKlus","kKlant"]].forEach(([klusSel, klantSel]) =>
+  $(klusSel).addEventListener("change", () => {
+    const k = cache.klussen.find(x => x.id === $(klusSel).value);
+    if (k && !k.project_id && k.klant_id) $(klantSel).value = k.klant_id;
+  }));
 
 /* welke kostensoort gebruikte je de vorige keer bij deze leverancier */
 function vorigeKostensoort(lev){
@@ -3367,7 +3397,7 @@ const AS_SCHEMA = [
   "klanten: id, naam, contactpersoon, email, telefoon, adres, postcode, plaats, kvk, btw_nummer, notities",
   "projecten: id, klant_id, naam, omschrijving, status, prijstype, vaste_prijs, geschat_uren, geschat_kosten, geschat_km, aangemaakt_op",
   "klussen: id, project_id (leeg = nog geen project, klus alvast klaargezet uit een offerte), klant_id, offerte_id, naam, prijstype, vaste_prijs, status, meerwerk, geschat_uren, geschat_kosten, geschat_km",
-  "project_extra_regels: losse regels en kostenposten bij een project: project_id, klus_id, omschrijving, aantal, eenheid, prijs, datum, tijd, gefactureerd, kostenpost, opslag_pct",
+  "project_extra_regels: losse regels en kostenposten bij een project of losse klus: project_id (leeg bij een losse klus), klus_id, omschrijving, aantal, eenheid, prijs, datum, tijd, gefactureerd, kostenpost, opslag_pct",
   "project_verwacht_materiaal: project_id, product_id, naam, aantal",
   "uren: datum, tijd, soort (werk/reis/kantoor), aantal, tarief, project_id, klant_id, klus_id, omschrijving, gefactureerd",
   "km_registratie: datum, tijd, km_stand, omschrijving, klant_id, project_id, klus_id, zakelijk, km_prijs, gefactureerd",
@@ -4316,6 +4346,7 @@ $("uOpslaan").addEventListener("click", async () => {
   toast(bewerkUrenId ? "Uren gewijzigd" : "Uren opgeslagen");
   stopUrenBewerken();
   await herlaadUren();
+  if (bewerkKlusId) laadKlusRegels(bewerkKlusId);
 });
 
 function startUrenBewerken(id){
@@ -4524,6 +4555,7 @@ $("kOpslaan").addEventListener("click", async () => {
   toast(bewerkKmId ? "KM-regel gewijzigd" : "KM-stand opgeslagen");
   stopKmBewerken();
   await herlaadKm();
+  if (bewerkKlusId) laadKlusRegels(bewerkKlusId);
 });
 
 function startKmBewerken(id){
@@ -4890,12 +4922,12 @@ $("pCm").addEventListener("input", () => {
 });
 
 $("pOpslaan").addEventListener("click", async () => {
-  const projectId = $("pProject").value;
+  const projectId = $("pProject").value || null;
   const klusId = $("pKlus").value || null;
   const productId = $("pProduct").value;
   const aantal = parseFloat($("pAantal").value);
   const datum = $("pDatum").value || vandaagISO();
-  if (!projectId) { toast("Kies een project"); return; }
+  if (!projectId && !klusId) { toast("Kies een project of een klus"); return; }
   if (!productId || !(aantal > 0)) { toast("Kies een product en aantal"); return; }
 
   $("pOpslaan").disabled = true;
@@ -4913,8 +4945,9 @@ $("pOpslaan").addEventListener("click", async () => {
     // staat dit product al als (nog niet gefactureerde) regel bij dit project/deze klus op
     // dezelfde datum? dan optellen i.p.v. een nieuwe regel; andere klus of datum blijft apart
     let zoekQuery = db.from("voorraad_mutaties")
-      .select("id, aantal").eq("project_id", projectId).eq("product_id", productId)
+      .select("id, aantal").eq("product_id", productId)
       .eq("type", "gebruik").eq("gefactureerd", false).eq("datum", datum);
+    zoekQuery = projectId ? zoekQuery.eq("project_id", projectId) : zoekQuery.is("project_id", null);
     zoekQuery = klusId ? zoekQuery.eq("klus_id", klusId) : zoekQuery.is("klus_id", null);
     const { data: bestaandLijst, error: eZoek } = await zoekQuery.order("aangemaakt_op", { ascending: true }).limit(1);
     const bestaand = bestaandLijst && bestaandLijst[0];
@@ -4939,7 +4972,8 @@ $("pOpslaan").addEventListener("click", async () => {
   const { data: mutData } = await db.from("voorraad_mutaties").select("*");
   cache.mutaties = mutData || [];
   if (bewerkProjectId) laadProjectGebruik(bewerkProjectId);
-  toast(wasBewerken ? "Gebruik gewijzigd" : "Gebruik opgeslagen bij " + (projectNaam(projectId) || "project"));
+  if (bewerkKlusId && bewerkKlusId === klusId) laadKlusRegels(klusId);
+  toast(wasBewerken ? "Gebruik gewijzigd" : "Gebruik opgeslagen bij " + (projectNaam(projectId) || klusNaam(klusId) || "project"));
 });
 
 /* =====================================================
@@ -5150,11 +5184,11 @@ $("erOpslaan").addEventListener("click", async () => {
     toast("Omschrijving aangepast, ook op de factuur");
     return;
   }
-  if (!projectId) { toast("Kies een project"); return; }
+  if (!projectId && !$("erKlus").value) { toast("Kies een project of een klus"); return; }
   if (!omschrijving || !(aantal > 0) || !(prijs >= 0)) { toast("Vul omschrijving, aantal en prijs in"); return; }
   const opslag = parseFloat($("erOpslag").value);
   const rij = {
-    project_id: projectId, klus_id: $("erKlus").value || null, omschrijving, datum,
+    project_id: projectId || null, klus_id: $("erKlus").value || null, omschrijving, datum,
     aantal, prijs: r2(prijs), eenheid: $("erEenheid").value.trim() || null, kostenpost: erKostenpost,
     opslag_pct: erKostenpost && opslag > 0 ? opslag : null
   };
@@ -5171,6 +5205,7 @@ $("erOpslaan").addEventListener("click", async () => {
   const wasBewerken = !!bewerkExtraRegelId;
   stopExtraRegelBewerken();
   if (bewerkProjectId) laadProjectExtraRegels(bewerkProjectId);
+  if (bewerkKlusId && bewerkKlusId === rij.klus_id) laadKlusRegels(bewerkKlusId);
   toast(wasBewerken ? "Regel bijgewerkt" : "Regel opgeslagen");
 });
 
@@ -5343,8 +5378,68 @@ function pkFormLeeg(){
   $("pkWinstHint").style.display = "none";
   $("pkToevoegen").textContent = "Klus toevoegen";
   $("pkVerwijder").style.display = "none";
+  $("pkFactureer").style.display = "none";
+  vulPkOfferte(null);
+  $("klOfferteBlok").style.display = "none";
   $("klDetail").style.display = "none";
 }
+
+/* Offerte bij een klus: keuzelijst met alle offertes (nieuwste nummer eerst).
+   Een klus uit 'Accepteren' heeft hem al; oudere klussen kun je hier koppelen. */
+function vulPkOfferte(gekozen){
+  const lijst = [...offerteData].sort((a, b) => natVergelijk(String(b.nummer || ""), String(a.nummer || "")));
+  $("pkOfferte").innerHTML = '<option value="">— geen offerte —</option>' + lijst.map(o =>
+    '<option value="' + o.id + '">' + esc([o.nummer, o.naam, klantNaam(o.klant_id)].filter(Boolean).join(" · ") || "offerte") + '</option>').join("");
+  $("pkOfferte").value = gekozen && lijst.some(o => o.id === gekozen) ? gekozen : "";
+}
+
+/* De offerte van deze klus met per product: hoeveel op de offerte, hoeveel
+   al op de klus gebruikt, wat er nog nodig is en of de voorraad dat dekt. */
+async function renderKlusOfferte(klus){
+  const o = klus.offerte_id && offerteData.find(x => x.id === klus.offerte_id);
+  if (!o){ $("klOfferteBlok").style.display = "none"; return; }
+  $("klOfferteKop").textContent = "OFFERTE " + [o.nummer, o.naam].filter(Boolean).join(" — ").toUpperCase();
+  $("klOfferteOpen").onclick = () => { toonTab("offertes"); openOfferte(o.id); };
+  $("klOfferteBody").innerHTML = '<tr><td colspan="6" class="leeg">Laden…</td></tr>';
+  $("klOfferteBlok").style.display = "block";
+  const { data } = await db.from("offerte_regels").select("*").eq("offerte_id", o.id).order("aangemaakt_op");
+  if (bewerkKlusId !== klus.id) return;
+  // zelfde product op meerdere regels: optellen
+  const perProduct = new Map(), los = [];
+  (data || []).forEach(r => {
+    if (!r.product_id){ los.push(r); return; }
+    const w = perProduct.get(r.product_id) || { product_id: r.product_id, omschrijving: r.omschrijving, eenheid: r.eenheid, aantal: 0 };
+    w.aantal += Number(r.aantal || 0);
+    perProduct.set(r.product_id, w);
+  });
+  const getal = x => r2(x).toLocaleString("nl-NL");
+  const rijen = [...perProduct.values()].map(w => {
+    const prod = cache.producten.find(p => p.id === w.product_id);
+    const gebruikt = cache.mutaties.filter(m => m.klus_id === klus.id && m.type === "gebruik" && m.product_id === w.product_id)
+      .reduce((s, m) => s + Math.abs(Number(m.aantal || 0)), 0);
+    const nog = Math.max(0, r2(w.aantal - gebruikt));
+    const voorraad = prod ? Number(prod.voorraad || 0) : 0;
+    const tekort = r2(nog - Math.max(0, voorraad));
+    const status = nog <= 0 ? '<span class="chip grijs">KLAAR</span>'
+      : tekort > 0 ? '<span class="chip amber">BESTELLEN — ' + getal(tekort) + '</span>'
+      : '<span class="chip groen">OP VOORRAAD</span>';
+    return { sorteer: nog <= 0 ? 2 : tekort > 0 ? 0 : 1, html:
+      '<tr' + (prod ? ' class="klik" data-klofpid="' + prod.id + '" title="Open product in Voorraad"' : '') + '>' +
+      '<td class="tekst">' + esc(prod ? prod.naam : w.omschrijving) + '</td>' +
+      '<td class="r">' + getal(w.aantal) + '</td><td class="r">' + getal(gebruikt) + '</td>' +
+      '<td class="r"><b>' + getal(nog) + '</b></td><td class="r">' + getal(voorraad) + '</td>' +
+      '<td>' + status + '</td></tr>' };
+  }).sort((a, b) => a.sorteer - b.sorteer).map(x => x.html);
+  // regels zonder product (arbeid, losse posten): alleen ter info
+  los.forEach(r => rijen.push('<tr><td class="tekst" style="color:var(--ink3)">' + esc(r.omschrijving || "") + '</td>' +
+    '<td class="r" style="color:var(--ink3)">' + getal(Number(r.aantal || 0)) + (r.eenheid ? " " + esc(r.eenheid) : "") + '</td>' +
+    '<td colspan="4"><span class="chip grijs">GEEN PRODUCT</span></td></tr>'));
+  $("klOfferteBody").innerHTML = rijen.length ? rijen.join("")
+    : '<tr><td colspan="6" class="leeg">Deze offerte heeft geen regels.</td></tr>';
+  $("klOfferteBody").querySelectorAll("[data-klofpid]").forEach(r =>
+    r.addEventListener("click", () => openProductInVoorraad(r.dataset.klofpid)));
+}
+$("pkFactureer").addEventListener("click", () => { if (bewerkKlusId) startFacturering(null, bewerkKlusId); });
 
 /* Al gefactureerd: prijs en prijstype liggen vast, die staan al op de factuur */
 function zetKlusGefactureerd(nr){
@@ -5386,8 +5481,10 @@ function startKlusBewerken(id){
   if (pkStatus === "afgerond") schakel("pkAfgerond","pkOpen"); else schakel("pkOpen","pkAfgerond");
   pkMeerwerk = !!k.meerwerk;
   if (pkMeerwerk) schakel("pkMeerwerk","pkOpdracht"); else schakel("pkOpdracht","pkMeerwerk");
+  vulPkOfferte(k.offerte_id);
   $("pkToevoegen").textContent = "Wijziging opslaan";
   $("pkVerwijder").style.display = "inline-block";
+  $("pkFactureer").style.display = "inline-block";
   $("klVergelijkNaam").textContent = k.naam + " — " + klusWaar(k);
   renderKlusDetail(k);
   pkWinstHint();
@@ -5432,8 +5529,10 @@ $("pkToevoegen").addEventListener("click", async () => {
   const project = projectId ? cache.projecten.find(p => p.id === projectId) : null;
   const rij = {
     project_id: projectId, naam, prijstype: pkPrijstype, status: pkStatus, meerwerk: pkMeerwerk,
-    // klant volgt het project; zonder project blijft de klant van de offerte staan
-    klant_id: project ? (project.klant_id || null) : (oud ? oud.klant_id || null : null),
+    offerte_id: $("pkOfferte").value || null,
+    // klant volgt het project; anders die van de gekozen offerte, of wat er al stond
+    klant_id: project ? (project.klant_id || null)
+      : ((offerteData.find(o => o.id === $("pkOfferte").value) || {}).klant_id || (oud ? oud.klant_id || null : null)),
     vaste_prijs: pkPrijstype === "vast" ? (parseFloat($("pkVastePrijs").value) || 0) : null,
     geschat_uren: pkPrijstype === "vast" ? (parseFloat($("pkGeschatUren").value) || null) : null,
     geschat_kosten: pkPrijstype === "vast" ? (parseFloat($("pkGeschatKosten").value) || null) : null,
@@ -5469,7 +5568,7 @@ $("pkToevoegen").addEventListener("click", async () => {
 
 $("pkVerwijder").addEventListener("click", async () => {
   if (!bewerkKlusId) return;
-  if (!confirm("Deze klus verwijderen? Uren/km/producten die eraan hangen blijven gewoon bij het project staan.")) return;
+  if (!confirm("Deze klus verwijderen? Uren/km/producten die eraan hangen blijven gewoon bestaan (bij het project, als de klus er een had).")) return;
   const projectId = $("pkProject").value;
   const { error } = await db.from("klussen").delete().eq("id", bewerkKlusId);
   if (error){ toast("Verwijderen mislukt"); return; }
@@ -5557,6 +5656,7 @@ function renderKlusDetail(klus){
       '<tr style="border-top:2px solid var(--line)"><td class="tekst"><b>Totale kosten</b></td><td class="r" colspan="2"><b>' + eur2(kosten.werkelijkeTotaal) + '</b></td></tr>';
   }
   laadKlusRegels(klus.id);
+  renderKlusOfferte(klus);
   $("klDetail").style.display = "block";
 }
 $("klVergelijkSluit").addEventListener("click", () => { pkFormLeeg(); $("klVergelijkBlok").style.display = "none"; });
@@ -5632,6 +5732,26 @@ function laadKlusRegels(klusId){
     e.preventDefault(); e.stopPropagation();
     if (a.dataset.klprod) openProductInVoorraad(a.dataset.klprod);
   }));
+
+  // extra regels en kostenposten (staan niet in de cache, dus apart ophalen)
+  $("klExtraBody").innerHTML = '<tr><td colspan="5" class="leeg">Laden…</td></tr>';
+  db.from("project_extra_regels").select("*").eq("klus_id", klusId).order("datum", { ascending: false }).then(({ data }) => {
+    if (bewerkKlusId !== klusId) return;
+    const lijst = data || [];
+    const prijsVan = r => r.kostenpost ? metOpslag(r.prijs, r.opslag_pct) : Number(r.prijs || 0);
+    $("klExtraBody").innerHTML = !lijst.length
+      ? '<tr><td colspan="5" class="leeg">Geen extra regels op deze klus.</td></tr>'
+      : lijst.map((r, i) =>
+          '<tr class="klik" data-klerid="' + i + '"><td>' + fmtDatumTijd(r) + '</td>' +
+          '<td class="tekst">' + esc(r.omschrijving || "") + (r.kostenpost ? ' <span class="chip grijs">KOSTENPOST</span>' : '') +
+            (r.gefactureerd ? ' <span class="chip groen">GEFACTUREERD</span>' : '') + '</td>' +
+          '<td class="r">' + Number(r.aantal).toLocaleString("nl-NL") + '</td>' +
+          '<td class="r">' + eur2(prijsVan(r)) + '</td>' +
+          '<td class="r">' + eur2(Number(r.aantal || 0) * prijsVan(r)) + '</td></tr>').join("") +
+        totaalRij(4, lijst.reduce((s, r) => s + Number(r.aantal || 0) * prijsVan(r), 0), false);
+    $("klExtraBody").querySelectorAll("[data-klerid]").forEach(rij =>
+      rij.addEventListener("click", () => startExtraRegelBewerken(lijst[Number(rij.dataset.klerid)])));
+  });
 }
 
 async function laadProjectGebruik(projectId){
@@ -7292,21 +7412,27 @@ $("prFactureer").addEventListener("click", () => {
   if (bewerkProjectId) startFacturering(bewerkProjectId);
 });
 
-async function startFacturering(projectId){
-  const project = cache.projecten.find(p => p.id === projectId);
+/* Factureren per project, of (met klusId) per klus: dan alleen wat aan die
+   klus hangt — ook een losse klus zonder project. Zelfde regels als bij een
+   project; een klus met vaste prijs moet daarvoor op Afgerond staan. */
+async function startFacturering(projectId, klusId){
+  const klus = klusId ? cache.klussen.find(k => k.id === klusId) : null;
+  if (klus) projectId = klus.project_id || null;
+  const project = projectId ? cache.projecten.find(p => p.id === projectId) : null;
+  const veld = klus ? "klus_id" : "project_id", waarde = klus ? klus.id : projectId;
   const [urenRes, gebrRes, extraRes] = await Promise.all([
-    db.from("uren").select("*").eq("project_id", projectId)
+    db.from("uren").select("*").eq(veld, waarde)
       .eq("gefactureerd", false).order("datum"),
-    db.from("voorraad_mutaties").select("*").eq("project_id", projectId)
+    db.from("voorraad_mutaties").select("*").eq(veld, waarde)
       .eq("type", "gebruik").eq("gefactureerd", false).order("datum"),
-    db.from("project_extra_regels").select("*").eq("project_id", projectId)
+    db.from("project_extra_regels").select("*").eq(veld, waarde)
       .eq("gefactureerd", false).order("datum")
   ]);
   const uren = urenRes.data || [];
   const gebruik = gebrRes.data || [];
   const extra = extraRes.data || [];
   const kmVoor = kmRegels().filter(r =>
-    r.project_id === projectId && !r.gefactureerd && r.zakelijk && r.gereden > 0);
+    r[veld] === waarde && !r.gefactureerd && r.zakelijk && r.gereden > 0);
 
   // Klussen met een vaste prijs: de losse uren/producten/km eronder staan er
   // alleen voor je eigen winstoverzicht (vaste prijs vs. werkelijke kosten) —
@@ -7314,7 +7440,8 @@ async function startFacturering(projectId){
   // zo'n klus is afgerond, één regel met de vaste prijs. Is die klus al
   // eerder gefactureerd (er bestaat al een 'kale' klus-regel zonder
   // gekoppelde uren/product/km), dan slaan we 'm over.
-  const vasteKlussen = cache.klussen.filter(k => k.project_id === projectId && k.prijstype === "vast");
+  const vasteKlussen = klus ? (klus.prijstype === "vast" ? [klus] : [])
+    : cache.klussen.filter(k => k.project_id === projectId && k.prijstype === "vast");
   const vasteKlusIdSet = new Set(vasteKlussen.map(k => k.id));
   let algefactureerd = new Set();
   if (vasteKlusIdSet.size){
@@ -7327,8 +7454,12 @@ async function startFacturering(projectId){
   const teFactureren = vasteKlussen.filter(k => k.status === "afgerond" && !algefactureerd.has(k.id));
   const teFactIdSet = new Set(teFactureren.map(k => k.id));
 
+  if (klus && klus.prijstype === "vast" && klus.status !== "afgerond" && !algefactureerd.has(klus.id)){
+    toast("Zet de klus eerst op Afgerond — dan komt de vaste prijs op de factuur");
+    return;
+  }
   if (!uren.length && !gebruik.length && !kmVoor.length && !extra.length && !teFactureren.length){
-    toast("Niets te factureren bij dit project");
+    toast(klus ? "Niets te factureren bij deze klus" : "Niets te factureren bij dit project");
     return;
   }
   const regels = [];
@@ -7401,18 +7532,18 @@ async function startFacturering(projectId){
   // alles door elkaar op datum en tijd van invullen, niet gegroepeerd per
   // soort (uren/materiaal/km/extra) — zo staat 'van plek naar plek' onder elkaar
   regels.sort((a, b) => datumTijd(a).localeCompare(datumTijd(b)));
-  pendingFactuur = { projectId, regels };
+  pendingFactuur = { projectId, klusId: klus ? klus.id : null, regels };
   bewerkFactuurId = null;
   huidigeRegels = [];
   vulFdKlanten();
   $("fdNummer").value = volgendNummer();
-  $("fdKlant").value = (project && project.klant_id) || "";
+  $("fdKlant").value = (klus && klus.klant_id) || (project && project.klant_id) || "";
   $("fdDatum").value = vandaagISO();
   const verval = new Date();
   verval.setDate(verval.getDate() + Number(cache.inst.betaaltermijn_dagen || 30));
   $("fdVervaldatum").value = verval.getFullYear() + "-" +
     String(verval.getMonth()+1).padStart(2,"0") + "-" + String(verval.getDate()).padStart(2,"0");
-  $("fdNotities").value = project ? project.naam : "";
+  $("fdNotities").value = klus ? (project ? project.naam + " — " : "") + klus.naam : project ? project.naam : "";
   fdQrDataUri = null;
   fdQrGewijzigd = false;
   zetFdQrPreview(null);
