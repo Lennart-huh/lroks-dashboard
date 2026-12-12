@@ -10189,41 +10189,74 @@ $("offPrijstypeProduct").addEventListener("click", () => zetOffertePrijstype("pr
 $("offPrijstypeVast").addEventListener("click", () => zetOffertePrijstype("vast"));
 $("offVastePrijs").addEventListener("input", () => { if (offertePrijstype === "vast") toonOffRegels(); });
 
-/* Bedragen voor producten, arbeid en km bij een vaste-prijs-offerte. Ze komen
-   met hun bedrag op de PDF; de vaste prijs zelf blijft een los getal dat je
-   zelf invult (de som staat er alleen als hint bij). Zolang je een bedrag
-   niet zelf aanpast, rekent de app het voor: producten = som van de regels,
-   arbeid = uren x laatst gebruikte uurtarief, reisuren idem, km = km x je
-   km-prijs. */
+/* Bedragen voor producten, arbeid, reisuren en km bij een vaste-prijs-offerte.
+   Ze komen met hun bedrag op de PDF. Zolang je een bedrag niet zelf aanpast
+   rekent de app het voor: producten = som van de regels, arbeid = uren x
+   laatst gebruikte uurtarief, reisuren idem, km = km x je km-prijs.
+   Heb je een bedrag zelf ingevuld (of is de offerte opgeslagen), dan onthoudt
+   de app jouw prijs per uur/km en schuift het bedrag mee als je de uren of km
+   verandert; materiaal schuift mee met het verschil in de regels.
+   De vaste prijs schuift mee met elk verschil in die bedragen, zodat je eigen
+   afronding of marge erin blijft staan (offVastMee). Tijdens het openen van
+   een offerte of als Claude velden invult staat dat even uit (offVolgt). */
 let offHand = { producten: false, arbeid: false, reis: false, km: false };
+let offTarief = { arbeid: null, reis: null, km: null };   // eigen prijs per uur/km bij een zelf ingevuld bedrag
+let offVolgt = false, offLaatsteSom = 0, offLaatsteRegels = null;
+const OFF_POSTEN = [["arbeid", "offGeschatUren", "offPrijsArbeid"], ["reis", "offGeschatReisuren", "offPrijsReisuren"], ["km", "offGeschatKm", "offPrijsKm"]];
 const offUurtarief = () => Number((urenData.find(u => u.tarief != null) || {}).tarief || 0);
 const offKmPrijs = () => Number(cache.inst.km_prijs || 0.35);
-function offVoorstelArbeidKm(){
-  const uren = parseFloat($("offGeschatUren").value) || 0;
-  const reisuren = parseFloat($("offGeschatReisuren").value) || 0;
-  const km = parseFloat($("offGeschatKm").value) || 0;
+function offOnthoudTarief(sleutel){
+  const [, aantalId, prijsId] = OFF_POSTEN.find(p => p[0] === sleutel);
+  const aantal = parseFloat($(aantalId).value), bedrag = parseFloat($(prijsId).value);
+  offTarief[sleutel] = offHand[sleutel] && aantal > 0 && bedrag >= 0 ? bedrag / aantal : null;
+}
+function offVoorstelArbeidKm(behalve){
   const tarief = offUurtarief(), kmPrijs = offKmPrijs();
-  if (!offHand.arbeid) $("offPrijsArbeid").value = uren && tarief ? r2(uren * tarief) : "";
-  if (!offHand.reis) $("offPrijsReisuren").value = reisuren && tarief ? r2(reisuren * tarief) : "";
-  if (!offHand.km) $("offPrijsKm").value = km ? r2(km * kmPrijs) : "";
-  $("offPrijsArbeidHint").textContent = offHand.arbeid ? "Zelf ingevuld"
+  const standaard = { arbeid: tarief, reis: tarief, km: kmPrijs };
+  OFF_POSTEN.forEach(([sleutel, aantalId, prijsId]) => {
+    if (sleutel === behalve) return;   // dat bedrag typ je nu zelf
+    const aantal = parseFloat($(aantalId).value) || 0;
+    if (!offHand[sleutel]) $(prijsId).value = aantal && standaard[sleutel] ? r2(aantal * standaard[sleutel]) : "";
+    else if (offTarief[sleutel] != null && aantal > 0) $(prijsId).value = r2(aantal * offTarief[sleutel]);
+  });
+  const eigen = (sleutel, per) => offTarief[sleutel] != null
+    ? "Eigen bedrag: " + eur2(offTarief[sleutel]) + " per " + per + " — schuift mee" : "Zelf ingevuld";
+  $("offPrijsArbeidHint").textContent = offHand.arbeid ? eigen("arbeid", "uur")
     : tarief ? "Voorstel: uren × " + eur2(tarief) + " (laatst gebruikte uurtarief)" : "Geen uurtarief bekend — vul zelf in";
-  $("offPrijsReisurenHint").textContent = offHand.reis ? "Zelf ingevuld"
+  $("offPrijsReisurenHint").textContent = offHand.reis ? eigen("reis", "uur")
     : tarief ? "Voorstel: reisuren × " + eur2(tarief) : "Geen uurtarief bekend — vul zelf in";
-  $("offPrijsKmHint").textContent = offHand.km ? "Zelf ingevuld" : "Voorstel: km × " + eur2(kmPrijs);
+  $("offPrijsKmHint").textContent = offHand.km ? eigen("km", "km") : "Voorstel: km × " + eur2(kmPrijs);
   offVasteSomHint();
 }
-function offVasteSomHint(){
-  const som = ["offGeschatProducten", "offPrijsArbeid", "offPrijsReisuren", "offPrijsKm"]
-    .reduce((t, id) => t + (parseFloat($(id).value) || 0), 0);
-  $("offVasteSomHint").textContent = som ? "Producten + arbeid + reisuren + km = " + eur2(som) : "";
+const offSom = () => ["offGeschatProducten", "offPrijsArbeid", "offPrijsReisuren", "offPrijsKm"]
+  .reduce((t, id) => t + (parseFloat($(id).value) || 0), 0);
+/* vaste prijs mee laten schuiven met het verschil in de som van de bedragen */
+function offVastMee(){
+  const som = offSom();
+  if (offVolgt && offertePrijstype === "vast" && $("offVastePrijs").value !== "" && r2(som) !== r2(offLaatsteSom))
+    $("offVastePrijs").value = r2((parseFloat($("offVastePrijs").value) || 0) + som - offLaatsteSom);
+  offLaatsteSom = som;
 }
-$("offGeschatUren").addEventListener("input", offVoorstelArbeidKm);
-$("offGeschatReisuren").addEventListener("input", offVoorstelArbeidKm);
-$("offGeschatKm").addEventListener("input", offVoorstelArbeidKm);
-$("offPrijsArbeid").addEventListener("input", () => { offHand.arbeid = $("offPrijsArbeid").value !== ""; offVoorstelArbeidKm(); });
-$("offPrijsReisuren").addEventListener("input", () => { offHand.reis = $("offPrijsReisuren").value !== ""; offVoorstelArbeidKm(); });
-$("offPrijsKm").addEventListener("input", () => { offHand.km = $("offPrijsKm").value !== ""; offVoorstelArbeidKm(); });
+/* vanaf hier volgen: wat er nu staat is het uitgangspunt */
+function offBasis(){
+  offLaatsteSom = offSom();
+  offLaatsteRegels = offerteRegels.reduce((s, r) => s + Number(r.aantal) * Number(r.prijs), 0);
+  offVolgt = true;
+}
+function offVasteSomHint(){
+  offVastMee();
+  const som = offSom();
+  $("offVasteSomHint").textContent = som ? "Producten + arbeid + reisuren + km = " + eur2(som) + " — de vaste prijs schuift mee met elk verschil" : "";
+}
+$("offGeschatUren").addEventListener("input", () => offVoorstelArbeidKm());
+$("offGeschatReisuren").addEventListener("input", () => offVoorstelArbeidKm());
+$("offGeschatKm").addEventListener("input", () => offVoorstelArbeidKm());
+[["offPrijsArbeid", "arbeid"], ["offPrijsReisuren", "reis"], ["offPrijsKm", "km"]].forEach(([id, sleutel]) =>
+  $(id).addEventListener("input", () => {
+    offHand[sleutel] = $(id).value !== "";
+    offOnthoudTarief(sleutel);
+    offVoorstelArbeidKm(sleutel);
+  }));
 $("offGeschatProducten").addEventListener("input", () => { offHand.producten = $("offGeschatProducten").value !== ""; offVasteSomHint(); });
 
 /* Na acceptatie: welke gekoppelde producten heb je niet genoeg op voorraad,
@@ -10290,7 +10323,6 @@ function toonOffRegels(){
         '<td class="r"><button class="verwijder" data-ori="' + i + '">✕</button></td></tr>').join("");
   body.querySelectorAll("[data-ori]").forEach(k => k.addEventListener("click", () => {
     offerteRegels.splice(Number(k.dataset.ori), 1);
-    offHand.producten = false;
     toonOffRegels();
   }));
   body.querySelectorAll("[data-oraantal]").forEach(veld => {
@@ -10303,10 +10335,7 @@ function toonOffRegels(){
       if (!ofaHandAantallen.has(r)) ofaHandAantallen.set(r, { van: oud, naar: nieuw });
       ofaHandAantallen.get(r).naar = nieuw;
       r.aantal = nieuw;
-      // bij een vaste prijs schuift die mee met het verschil in materiaal
-      if (offertePrijstype === "vast" && $("offVastePrijs").value !== "")
-        $("offVastePrijs").value = r2((parseFloat($("offVastePrijs").value) || 0) + (nieuw - oud) * Number(r.prijs));
-      offHand.producten = false;
+      // materiaalbedrag en vaste prijs schuiven mee met het verschil (offRegelsTotalen)
       const bedrag = body.querySelector('[data-orbedrag="' + veld.dataset.oraantal + '"]');
       if (bedrag) bedrag.textContent = eur2(nieuw * Number(r.prijs));
       offRegelsTotalen();
@@ -10329,13 +10358,16 @@ function toonOffRegels(){
 function offRegelsTotalen(){
   const vast = offertePrijstype === "vast";
   const regelsTotaal = offerteRegels.reduce((s, r) => s + Number(r.aantal) * Number(r.prijs), 0);
-  // bij 'vast' is de prijs per regel alleen een hulpmiddel — de offertetotaal
-  // is de vaste prijs die je zelf invult, niet de optelling hieronder
-  const excl = vast ? (parseFloat($("offVastePrijs").value) || 0) : regelsTotaal;
-  // suggestie op basis van de regels hierboven — pas 'm gerust zelf aan,
-  // die aanpassing blijft staan tot je weer een product toevoegt/verwijdert
+  // materiaalbedrag: de som van de regels; heb je dat zelf aangepast, dan
+  // schuift jouw bedrag mee met het verschil in de regels
   if (!offHand.producten) $("offGeschatProducten").value = regelsTotaal ? r2(regelsTotaal) : "";
-  offVasteSomHint();
+  else if (offVolgt && offLaatsteRegels != null && r2(regelsTotaal) !== r2(offLaatsteRegels))
+    $("offGeschatProducten").value = r2((parseFloat($("offGeschatProducten").value) || 0) + regelsTotaal - offLaatsteRegels);
+  offLaatsteRegels = regelsTotaal;
+  offVasteSomHint();   // schuift ook de vaste prijs mee
+  // bij 'vast' is de prijs per regel alleen een hulpmiddel — de offertetotaal
+  // is de vaste prijs, niet de optelling hierboven
+  const excl = vast ? (parseFloat($("offVastePrijs").value) || 0) : regelsTotaal;
   const btw = r2(excl * btwPct() / 100);
   $("offExcl").textContent = eur2(excl);
   $("offBtw").textContent = eur2(btw);
@@ -10356,7 +10388,6 @@ $("ofrToevoegen").addEventListener("click", () => {
     aantal, prijs: r2(prijs), product_id: productId
   });
   $("ofrAantal").value = 1; $("ofrPrijs").value = prod ? (prod.verkoopprijs || 0) : "";
-  offHand.producten = false;
   toonOffRegels();
 });
 
@@ -10390,6 +10421,7 @@ $("orToevoegen").addEventListener("click", () => {
 });
 
 function offerteFormLeeg(){
+  offVolgt = false;   // eerst alles leegmaken, dan pas meeschuiven
   ofaReset();
   bewerkOfferteId = null;
   offClickupTaakId = null;
@@ -10407,12 +10439,14 @@ function offerteFormLeeg(){
   $("offGeschatReisuren").value = ""; $("offPrijsReisuren").value = "";
   $("offPrijsArbeid").value = ""; $("offPrijsKm").value = ""; $("offGeschatProducten").value = "";
   offHand = { producten: false, arbeid: false, reis: false, km: false };
+  offTarief = { arbeid: null, reis: null, km: null };
   offVoorstelArbeidKm();
   $("offNotities").value = "";
   $("offVerwijder").style.display = "none";
   $("offAccepteren").style.display = "none";
   offProductZoekReset();
   toonOffRegels();
+  offBasis();
 }
 $("offNieuw").addEventListener("click", () => {
   if (!offMagWisselen()) return;
@@ -10428,6 +10462,7 @@ async function openOfferte(id){
   if (!o) return;
   if (bewerkOfferteId !== id) ofaReset();
   bewerkOfferteId = id;
+  offVolgt = false;   // eerst alles invullen, dan pas meeschuiven
   offClickupTaakId = o.clickup_taak_id || null;
   ofaClickupChip();
   vulOffKlanten();
@@ -10449,6 +10484,7 @@ async function openOfferte(id){
   $("offGeschatProducten").value = o.prijs_producten ?? "";
   offHand = { producten: o.prijs_producten != null, arbeid: o.prijs_arbeid != null,
     reis: o.prijs_reisuren != null, km: o.prijs_km != null };
+  OFF_POSTEN.forEach(([sleutel]) => offOnthoudTarief(sleutel));
   offVoorstelArbeidKm();
   $("offNotities").value = o.notities || "";
   $("offVerwijder").style.display = "inline-block";
@@ -10462,6 +10498,7 @@ async function openOfferte(id){
   }));
   offProductZoekReset();
   toonOffRegels();
+  offBasis();
   $("offDetail").style.display = "block";
   // gekoppeld aan een aanvraag in ClickUp? Dan die (met foto's) erboven
   if (o.clickup_taak_id) cuToonAanvraag(o.clickup_taak_id); else cuVerberg();
@@ -10921,7 +10958,6 @@ async function ofaVoerUit(naam, inv){
     [...new Set(acties.filter(a => a.actie === "verwijderen").map(a => a.index))]
       .sort((x, y) => y - x).forEach(i => offerteRegels.splice(i, 1));
     offerteRegels.push(...nieuw);
-    offHand.producten = false;
     return "Gedaan. Nieuwe stand: " + ofaStand();
   }
   if (naam === "velden_invullen"){
@@ -10944,11 +10980,15 @@ async function ofaVoerUit(naam, inv){
       ["geschat_km", "offGeschatKm", "prijs_km", "offPrijsKm", "km"]]){
       if (inv[veld] != null){ $(id).value = Number(inv[veld]); offHand[hand] = false; }
       if (inv[prijsVeld] != null){ $(prijsId).value = r2(Number(inv[prijsVeld])); offHand[hand] = true; }
+      offOnthoudTarief(hand);
     }
+    // geeft Claude zelf een vaste prijs, dan geldt die en schuift er niets bij
+    if (inv.vaste_prijs != null) offVolgt = false;
     if (inv.prijs_producten != null){ $("offGeschatProducten").value = r2(Number(inv.prijs_producten)); offHand.producten = true; }
     if (inv.vaste_prijs != null) $("offVastePrijs").value = r2(Number(inv.vaste_prijs));
     if (inv.notities != null) $("offNotities").value = inv.notities;
     offVoorstelArbeidKm();
+    if (!offVolgt) offBasis();
     return "Gedaan. Nieuwe stand: " + ofaStand();
   }
   if (naam === "product_toevoegen"){
@@ -11018,7 +11058,8 @@ function ofaSysteem(){
     "Lennart heeft een offerte open in het offerteformulier en bespreekt die met jou. Je helpt hem de offerte op te bouwen en na te rekenen volgens zijn eigen regels hieronder.\n\n" +
     "Werkwijze:\n" +
     "- Bekijk de offerte met offerte_bekijken voordat je iets zegt of verandert, en opnieuw als Lennart zelf iets aangepast kan hebben.\n" +
-    "- Lennart kan aantallen zelf in de regeltabel aanpassen, ook terwijl jij bezig bent; dat zie je als zelf_aangepast_door_lennart of aan het eind van zijn bericht. Die aantallen gelden: zet ze niet terug, reken ermee verder en pas aan wat ervan afhangt (vaste prijs, notities).\n" +
+    "- Lennart kan aantallen zelf in de regeltabel aanpassen, ook terwijl jij bezig bent; dat zie je als zelf_aangepast_door_lennart of aan het eind van zijn bericht. Die aantallen gelden: zet ze niet terug, reken ermee verder en pas aan wat ervan afhangt (notities).\n" +
+    "- De bedragen voor materiaal, arbeid, reisuren en km schuiven vanzelf mee als aantallen, uren of km veranderen, en de vaste prijs schuift mee met elk verschil daarin. Geef alleen zelf een vaste_prijs als je bewust een andere prijs voorstelt.\n" +
     "- Volg Lennarts regels. Mis je iets wat je nodig hebt (welke lader, foto van de meterkast, meters, kabeltracé, de dag en tijd voor de reistijd), vraag het. Wil hij toch een prijs, reken dan met een aanname en noem die aanname in je antwoord en in de notities.\n" +
     "- Foto van een meterkast: noem merk en type kast, 1- of 3-fase, hoofdschakelaar, vrije plekken, en wat je niet goed kunt zien.\n" +
     "- Je verandert alleen het formulier, met regels_aanpassen en velden_invullen. Niets staat vast tot Lennart op Opslaan drukt: zeg dat in één zin als je iets hebt veranderd.\n" +
