@@ -2985,6 +2985,17 @@ function klusNaam(id){
   const k = cache.klussen.find(x => x.id === id);
   return k ? k.naam : "";
 }
+/* Tweede regel onder de omschrijving op de factuur voor een regel van een
+   klus: de klusnaam (één keer — niet als die al in de omschrijving staat,
+   zoals bij "Klus: naam" van een vaste prijs) en het offertenummer. */
+function klusRegelInfo(r){
+  const k = r.klus_id ? cache.klussen.find(x => x.id === r.klus_id) : null;
+  if (!k) return "";
+  const off = k.offerte_id ? offerteData.find(o => o.id === k.offerte_id) : null;
+  const naamStaatErAl = k.naam && String(r.omschrijving || "").includes(k.naam);
+  return [naamStaatErAl ? "" : k.naam, off && off.nummer ? "Offerte " + off.nummer : ""]
+    .filter(Boolean).join(" · ");
+}
 function projectNaam(id){
   const p = cache.projecten.find(x => x.id === id);
   return p ? p.naam : "";
@@ -7309,9 +7320,9 @@ function toonFdRegels(regels){
     body.innerHTML = factuurBlokken(regels).map(b =>
       (b.titel ? '<tr><td colspan="5" class="tekst" style="padding-top:12px"><b>' + esc(b.titel) + '</b></td></tr>' : '') +
       b.regels.map(r =>
-        '<tr><td>' + (r.datum ? fmtDatum(r.datum) : "—") +
-        (r.klus_id ? ' <span class="chip grijs">' + esc(klusNaam(r.klus_id)) + '</span>' : '') + '</td>' +
-        '<td class="tekst">' + esc(r.omschrijving) + '</td>' +
+        '<tr><td>' + (r.datum ? fmtDatum(r.datum) : "—") + '</td>' +
+        '<td class="tekst">' + esc(r.omschrijving) +
+        (klusRegelInfo(r) ? ' <span class="chip grijs">' + esc(klusRegelInfo(r)) + '</span>' : '') + '</td>' +
         '<td class="r">' + esc(fmtAantal(r)) + '</td>' +
         '<td class="r">' + esc(fmtPrijsPerEenheid(r)) + '</td>' +
         '<td class="r">' + eur2(Number(r.aantal) * Number(r.prijs)) + '</td></tr>').join("") +
@@ -9839,15 +9850,15 @@ function genereerFactuurPdf(f, k, I, regels){
     },
     head: [["Datum", "Omschrijving", "Aantal", "Prijs per EX.", "Bedrag EX."]],
     // alles op datum onder elkaar, niet gegroepeerd per soort (uren/materiaal/km/extra),
-    // de klus staat erbij in de datumkolom, en 'verborgen' regels (opgegaan in
+    // de klus (één keer) en het offertenummer staan onder de omschrijving, en 'verborgen' regels (opgegaan in
     // de vaste prijs van een klus) blijven van de factuur zelf af
     // Met meerwerk/kostenposten: blokken "Opdracht", "Meerwerk", "Kosten", elk met kopje en subtotaal
     body: factuurBlokken(regels).flatMap(b => [
       ...(b.titel ? [[{ content: b.titel, colSpan: 5,
         styles: { fontStyle: "bold", fontSize: 10, cellPadding: { top: 5, bottom: 2, left: 2, right: 2 }, lineWidth: 0 } }]] : []),
       ...b.regels.map(r => [
-        (r.datum ? fmtDatum(r.datum) : "—") + (r.klus_id ? "\n" + klusNaam(r.klus_id) : ""),
-        r.omschrijving, fmtAantal(r), fmtPrijsPerEenheid(r), eur2(Number(r.aantal) * Number(r.prijs))
+        r.datum ? fmtDatum(r.datum) : "—",
+        r.omschrijving + (klusRegelInfo(r) ? "\n" + klusRegelInfo(r) : ""), fmtAantal(r), fmtPrijsPerEenheid(r), eur2(Number(r.aantal) * Number(r.prijs))
       ]),
       ...(b.titel ? [[
         { content: "Subtotaal " + b.titel.toLowerCase(), colSpan: 4, styles: { halign: "right", fontStyle: "bold", lineWidth: 0 } },
