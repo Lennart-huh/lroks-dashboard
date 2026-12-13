@@ -7584,22 +7584,31 @@ function isKleinMatRegel(r){
 }
 function voegKleinMateriaalSamen(regels){
   // per blok apart (opdracht / meerwerk), zodat klein materiaal van het
-  // meerwerk ook in het meerwerk-subtotaal zit
-  [false, true].forEach(meerwerk => {
-    const klein = regels.filter(r => {
-      if (!r.mutatie_id || r.verborgen || !!r.meerwerk !== meerwerk) return false;
-      if (isWerkPerStukProduct(cache.producten.find(x => x.id === r.product_id))) return false;
-      const totaal = r2(Number(r.aantal) * Number(r.prijs));
-      return totaal > 0 && totaal < KLEIN_MAT_GRENS;
-    });
-    if (!klein.length) return;
-    klein.forEach(r => { r.verborgen = true; });
-    const datums = klein.map(r => r.datum).filter(Boolean).sort();
+  // meerwerk ook in het meerwerk-subtotaal zit — en binnen een blok per dag:
+  // klein materiaal van maandag staat op maandag, niet op de laatste dag
+  const klein = regels.filter(r => {
+    if (!r.mutatie_id || r.verborgen) return false;
+    if (isWerkPerStukProduct(cache.producten.find(x => x.id === r.product_id))) return false;
+    const totaal = r2(Number(r.aantal) * Number(r.prijs));
+    return totaal > 0 && totaal < KLEIN_MAT_GRENS;
+  });
+  const groepen = new Map();
+  klein.forEach(r => {
+    r.verborgen = true;
+    const datum = r.datum || vandaagISO();
+    const sleutel = (r.meerwerk ? "m" : "o") + "|" + datum;
+    if (!groepen.has(sleutel)) groepen.set(sleutel, { datum, meerwerk: !!r.meerwerk, regels: [] });
+    groepen.get(sleutel).regels.push(r);
+  });
+  groepen.forEach(g => {
+    // tijd van het eerste klein materiaal die dag, zodat de regel op de
+    // juiste plek tussen de uren en km van die dag valt
+    const tijden = g.regels.map(r => r.tijd).filter(Boolean).sort();
     regels.push({
       omschrijving: KLEIN_MAT_NAAM,
-      datum: datums.length ? datums[datums.length - 1] : vandaagISO(), eenheid: "",
-      aantal: 1, prijs: r2(klein.reduce((s, r) => s + r2(Number(r.aantal) * Number(r.prijs)), 0)),
-      uren_id: null, mutatie_id: null, km_id: null, extra_id: null, klus_id: null, verborgen: false, meerwerk
+      datum: g.datum, tijd: tijden[0] || null, eenheid: "",
+      aantal: 1, prijs: r2(g.regels.reduce((s, r) => s + r2(Number(r.aantal) * Number(r.prijs)), 0)),
+      uren_id: null, mutatie_id: null, km_id: null, extra_id: null, klus_id: null, verborgen: false, meerwerk: g.meerwerk
     });
   });
 }
